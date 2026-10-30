@@ -1,0 +1,22 @@
+# Xcode
+xcuserdata/
+*.xcuserstate
+DerivedData/
+build/
+*.moved-aside
+*.hmap
+*.ipa
+*.dSYM.zip
+*.dSYM
+
+# 依赖与生成物
+Engine/node_modules/
+Engine/dist/
+
+# macOS
+.DS_Store
+
+# 敏感/本地
+*.env
+*.p12
+*.mobileprovision
