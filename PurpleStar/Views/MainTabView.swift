@@ -14,22 +14,22 @@ struct MainTabView: View {
         TabView(selection: $selectedTab) {
             HomeView()
                 .tabItem {
-                    Label("Chart 排盘", systemImage: "moon.stars.fill")
+                    Label("Chart", systemImage: "moon.stars")
                 }
                 .tag(0)
             ArchiveView()
                 .tabItem {
-                    Label("Archive 存档", systemImage: "clock.arrow.circlepath")
+                    Label("Archive", systemImage: "clock.arrow.circlepath")
                 }
                 .tag(1)
             FeedView()
                 .tabItem {
-                    Label("Discover 发现", systemImage: "sparkles.rectangle.stack")
+                    Label("Discover", systemImage: "safari")
                 }
                 .tag(2)
             MeView()
                 .tabItem {
-                    Label("Me 我的", systemImage: "person.crop.circle")
+                    Label("Me", systemImage: "person.crop.circle")
                 }
                 .tag(3)
         }
@@ -84,35 +84,15 @@ struct MeView: View {
                 Section("Privacy 隐私") {
                     Label {
                         VStack(alignment: .leading, spacing: 4) {
-                            Text("Everything stays on this device")
+                            Text("Chart calculation stays on this device")
                                 .font(AppFont.body(14))
-                            Text("排盘完全本地计算，出生信息不上传、不追踪。")
+                            Text("出生地搜索由 Apple 地图提供；命盘在设备上计算。")
                                 .font(AppFont.caption(11))
                                 .foregroundStyle(Theme.textSecondary)
                         }
                     } icon: {
                         Image(systemName: "lock.shield.fill").foregroundStyle(Theme.jade)
                     }
-                }
-
-                Section("Launch Offer 限时免费") {
-                    Label {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text("Free during our launch period")
-                                .font(AppFont.body(14))
-                            Text("免费至 2026 年 12 月 31 日 · until December 31, 2026")
-                                .font(AppFont.caption(11))
-                                .foregroundStyle(Theme.textSecondary)
-                        }
-                    } icon: {
-                        Image(systemName: "gift.fill").foregroundStyle(Theme.gold)
-                    }
-                    NavigationLink {
-                        PricingView()
-                    } label: {
-                        Label("Pricing 价格", systemImage: "creditcard")
-                    }
-                    .tint(Theme.gold)
                 }
 
                 Section("Reminders 提醒") {
@@ -150,7 +130,7 @@ struct MeView: View {
             }
             .scrollContentBackground(.hidden)
             .background(Theme.bgBottom.ignoresSafeArea())
-            .navigationTitle("Me 我的")
+            .navigationTitle("Me")
             .sheet(isPresented: $showEditBirth) {
                 FriendEditView(friend: nil, prefill: store.myInput) { saved in
                     store.saveMyInput(saved.input)

@@ -8,8 +8,6 @@ struct StarTwinView: View {
     @State private var revealed = false
     @State private var twin: TwinResult?
     @State private var errorMessage: String?
-    @State private var posterImage: UIImage?
-    @State private var shareItem: PosterShareItem?
 
     private var birth: BirthInfo? { result.chart.birthInfo }
 
@@ -35,7 +33,10 @@ struct StarTwinView: View {
                         if let rest = twin.matches?.dropFirst(), !rest.isEmpty {
                             otherMatches(Array(rest))
                         }
-                        shareSection
+                        if let top = twin.matches?.first {
+                            PosterButton(poster: SharePoster(edition: "Star Twin", headline: top.nameEn,
+                                bodyText: top.descriptionEn, note: "\(top.score)%", branches: 8))
+                        }
                     } else if let errorMessage {
                         errorCard(errorMessage)
                     } else {
@@ -69,7 +70,6 @@ struct StarTwinView: View {
                 let t = try ZiweiEngine.shared.matchFamousTwin(birth: birth)
                 DispatchQueue.main.async {
                     self.twin = t
-                    self.renderPoster(t)
                 }
             } catch {
                 DispatchQueue.main.async { self.errorMessage = error.localizedDescription }
@@ -194,41 +194,6 @@ struct StarTwinView: View {
         }
     }
 
-    // MARK: - 分享（病毒外传）
-
-    private var shareSection: some View {
-        VStack(spacing: 10) {
-            if let shareItem {
-                ShareLink(
-                    item: shareItem,
-                    preview: SharePreview(
-                        "My Star Twin — Purple Star Astrology",
-                        image: Image(uiImage: posterImage ?? UIImage())
-                    )
-                ) {
-                    PrimaryGoldButton(title: "Share My Star Twin", chinese: "晒出你的同盘") {}
-                }
-            } else {
-                ProgressView().tint(Theme.gold)
-            }
-
-            Text("Every poster carries the Purple Star wordmark — your share is our growth loop.")
-                .font(AppFont.caption(9))
-                .foregroundColor(Theme.textTertiary)
-        }
-    }
-
-    private func renderPoster(_ twin: TwinResult) {
-        guard let top = twin.matches?.first else { return }
-        let poster = TwinPosterView(twin: twin, topMatch: top)
-        let renderer = ImageRenderer(content: poster.frame(width: 360, height: 480))
-        renderer.scale = 3
-        if let ui = renderer.uiImage, let data = ui.pngData() {
-            self.posterImage = ui
-            self.shareItem = PosterShareItem(data: data)
-        }
-    }
-
     private func errorCard(_ message: String) -> some View {
         GlassCard(padding: 16) {
             VStack(alignment: .leading, spacing: 8) {
@@ -242,83 +207,3 @@ struct StarTwinView: View {
         }
     }
 }
-
-// MARK: - 分享海报（ImageRenderer 渲染源）
-
-struct TwinPosterView: View {
-    let twin: TwinResult
-    let topMatch: TwinMatch
-
-    var body: some View {
-        ZStack {
-            Theme.heroGradient
-
-            VStack(spacing: 14) {
-                LuopanView(size: 150, highlightBranch: twin.user?.mingGongBranch, animated: false)
-                    .padding(.top, 22)
-
-                Text("MY STAR TWIN")
-                    .font(AppFont.caption(11, weight: .bold))
-                    .foregroundColor(Theme.gold)
-                    .tracking(4)
-
-                Text(topMatch.nameEn)
-                    .font(AppFont.display(34))
-                    .foregroundColor(Theme.textPrimary)
-                    .multilineTextAlignment(.center)
-
-                Text(topMatch.descriptionEn)
-                    .font(AppFont.body(12))
-                    .foregroundColor(Theme.textSecondary)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 28)
-
-                HStack(spacing: 6) {
-                    ForEach(twin.user?.mingGongMajorStars ?? [], id: \.self) { star in
-                        Text("\(star) · \(Glossary.starEN[star] ?? "")")
-                            .font(AppFont.caption(10, weight: .semibold))
-                            .padding(.horizontal, 8).padding(.vertical, 4)
-                            .background(Theme.gold.opacity(0.2))
-                            .foregroundColor(Theme.goldBright)
-                            .clipShape(Capsule())
-                    }
-                }
-
-                Text("\(topMatch.score)% chart match · Life Palace resonance")
-                    .font(AppFont.mono(11))
-                    .foregroundColor(Theme.gold)
-
-                Spacer()
-
-                VStack(spacing: 3) {
-                    Text("✦ Purple Star Astrology ✦")
-                        .font(AppFont.title(13))
-                        .foregroundColor(Theme.gold)
-                    Text("紫微斗数 · The astrology Chinese emperors kept for themselves")
-                        .font(AppFont.caption(8))
-                        .foregroundColor(Theme.textTertiary)
-                }
-                .padding(.bottom, 18)
-            }
-            .padding(.horizontal, 16)
-        }
-    }
-}
-
-// MARK: - 分享载体（PNG 文件导出）
-
-struct PosterShareItem: Transferable {
-    let data: Data
-
-    static var transferRepresentation: some TransferRepresentation {
-        FileRepresentation(exportedContentType: .png) { item in
-            let url = FileManager.default.temporaryDirectory
-                .appendingPathComponent("purplestar-star-twin.png")
-            try item.data.write(to: url)
-            return SentTransferredFile(url)
-        }
-    }
-}
-
-// MARK: - PrimaryGoldButton 复用（HomeComponents 定义于 Views/HomeComponents.swift）
-// 若 HomeComponents 尚未提供带空 action 的便捷形式，下面的调用点使用其既有初始化。

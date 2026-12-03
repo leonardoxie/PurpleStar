@@ -1,44 +1,8 @@
 import SwiftUI
 
-// MARK: - 宇宙背景（渐变 + 星点 + 云纹角饰）
-
-/// 全屏背景：靛蓝紫渐变 + 固定星点 + 右上角祥云纹。所有主界面统一使用。
+// MARK: - App background
 struct CosmicBackground: View {
-
-    /// 固定种子星点（避免每次刷新跳动）
-    private static let starPoints: [(x: CGFloat, y: CGFloat, r: CGFloat, o: Double)] = {
-        var seed: UInt64 = 20261029
-        func next() -> CGFloat {
-            seed = seed &* 6364136223846793005 &+ 1442695040888963407
-            return CGFloat((seed >> 33) % 1000) / 1000
-        }
-        return (0..<52).map { _ in
-            (x: next(), y: next(), r: 0.6 + next() * 1.6, o: 0.15 + Double(next()) * 0.6)
-        }
-    }()
-
-    var body: some View {
-        ZStack {
-            Theme.heroGradient.ignoresSafeArea()
-
-            GeometryReader { geo in
-                ForEach(Array(Self.starPoints.enumerated()), id: \.offset) { _, s in
-                    Circle()
-                        .fill(Theme.goldBright.opacity(s.o))
-                        .frame(width: s.r * 2, height: s.r * 2)
-                        .position(x: s.x * geo.size.width, y: s.y * geo.size.height)
-                }
-            }
-            .allowsHitTesting(false)
-
-            CloudMotif()
-                .stroke(Theme.gold.opacity(0.12), lineWidth: 1.2)
-                .frame(width: 170, height: 90)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
-                .padding(.top, 8)
-                .allowsHitTesting(false)
-        }
-    }
+    var body: some View { Theme.bgBottom.ignoresSafeArea() }
 }
 
 /// 祥云纹（简化卷云轮廓，角饰用）
@@ -71,11 +35,11 @@ struct GlassCard<Content: View>: View {
         content
             .padding(padding)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Theme.cardSolid.opacity(0.72))
+            .background(Theme.cardSolid)
             .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .stroke(Theme.gold.opacity(0.12), lineWidth: 0.5)
+                    .strokeBorder(Theme.cardStroke, lineWidth: 0.5)
             )
     }
 }
@@ -139,7 +103,6 @@ struct SealStamp: View {
                     .stroke(Color.white.opacity(0.25), lineWidth: 1)
             )
             .rotationEffect(.degrees(rotation))
-            .shadow(color: Theme.vermilion.opacity(0.35), radius: 6, y: 3)
     }
 }
 

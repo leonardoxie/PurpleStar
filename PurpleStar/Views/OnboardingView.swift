@@ -1,38 +1,41 @@
 import SwiftUI
 
-/// 新用户引导流（4 步）：欢迎 → 排盘原理 → 功能导览 → 引导出盘。
-/// 完成后写入 UserDefaults 标记，直接带着命盘进入主界面。
+/// 欢迎 → 排盘原理 → 功能导览 → 引导出盘。
 struct OnboardingView: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
     @State private var page = 0
+    private static let pageCount = 4
 
-    // 第 4 步表单
     @State private var name = ""
     @State private var gender = 0   // 0 male 1 female
-    @State private var birthDate = Calendar.current.date(from: DateComponents(year: 1995, month: 6, day: 15)) ?? Date()
-    @State private var birthTime = Calendar.current.date(from: DateComponents(hour: 12, minute: 0)) ?? Date()
+    @State private var birthDate = BirthClock.calendar.date(from: DateComponents(year: 1995, month: 6, day: 15)) ?? Date()
+    @State private var birthTime = BirthClock.calendar.date(from: DateComponents(hour: 12, minute: 0)) ?? Date()
     @State private var unknownTime = false
     @State private var place: BirthPlace?
     @State private var showPlaceSearch = false
     @State private var isCasting = false
     @State private var errorMessage: String?
+    @FocusState private var nameFocused: Bool
 
     var body: some View {
-        ZStack {
-            CosmicBackground()
+        VStack(spacing: 0) {
+            navigationBar
+            TabView(selection: $page) {
+                welcomePage.tag(0)
+                howItWorksPage.tag(1)
+                featuresPage.tag(2)
+                birthFormPage.tag(3)
+            }
+            .tabViewStyle(.page(indexDisplayMode: .never))
+            .onChange(of: page) { _, _ in nameFocused = false }
 
-            VStack(spacing: 0) {
-                TabView(selection: $page) {
-                    welcomePage.tag(0)
-                    howItWorksPage.tag(1)
-                    featuresPage.tag(2)
-                    birthFormPage.tag(3)
-                }
-                .tabViewStyle(.page(indexDisplayMode: .always))
-                .indexViewStyle(.page(backgroundDisplayMode: .always))
-
+            if !nameFocused {
                 bottomBar
             }
         }
+        .background(Theme.bgBottom.ignoresSafeArea())
+        .tint(Theme.gold)
         .sheet(isPresented: $showPlaceSearch) {
             PlaceSearchView(referenceDate: birthDate) { picked in
                 place = picked
@@ -46,229 +49,196 @@ struct OnboardingView: View {
         }
     }
 
-    // MARK: - 第 1 步：欢迎
-
-    private var welcomePage: some View {
-        VStack(spacing: 24) {
-            Spacer()
-            LuopanView(size: 220, animated: true)
-            VStack(spacing: 12) {
-                Text("Purple Star Astrology")
-                    .font(AppFont.display(30))
-                    .foregroundStyle(Theme.goldBright)
-                Text("紫微斗数 · The astrology Chinese emperors kept for themselves")
-                    .font(AppFont.cjk(13))
-                    .foregroundStyle(Theme.gold.opacity(0.85))
-                    .multilineTextAlignment(.center)
-                Text("A thousand-year imperial system — your Life Palace, your stars, your timing. Calculated with true solar time, entirely on your device.")
-                    .font(AppFont.body(14))
-                    .foregroundStyle(Theme.textSecondary)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 24)
-            }
-            Spacer()
-        }
-    }
-
-    // MARK: - 第 2 步：排盘原理
-
-    private var howItWorksPage: some View {
-        VStack(alignment: .leading, spacing: 28) {
-            Spacer()
-            Text("How your chart is born")
-                .font(AppFont.display(26))
-                .foregroundStyle(Theme.goldBright)
-                .frame(maxWidth: .infinity, alignment: .leading)
-
-            stepRow(1, "clock", "Your birth moment",
-                    "The exact time and place you arrived — to the minute if you can.")
-            stepRow(2, "sun.max", "True Solar Time",
-                    "We correct your clock for longitude and the Equation of Time — the way masters of this system have always done it.")
-            stepRow(3, "square.grid.3x3.middle.filled", "Your Star Map",
-                    "70+ stars settle into 12 palaces. That map is you — personality, love, work, wealth, timing.")
-            Spacer()
-        }
-        .padding(28)
-    }
-
-    private func stepRow(_ n: Int, _ icon: String, _ title: String, _ subtitle: String) -> some View {
-        HStack(alignment: .top, spacing: 16) {
-            ZStack {
-                Circle()
-                    .stroke(Theme.gold.opacity(0.5), lineWidth: 1)
-                    .frame(width: 40, height: 40)
-                Text("\(n)")
-                    .font(AppFont.display(17))
-                    .foregroundStyle(Theme.goldBright)
-            }
-            VStack(alignment: .leading, spacing: 4) {
-                Label(title, systemImage: icon)
-                    .font(AppFont.title(16))
-                    .foregroundStyle(Theme.textPrimary)
-                Text(subtitle)
-                    .font(AppFont.body(13))
-                    .foregroundStyle(Theme.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-    }
-
-    // MARK: - 第 3 步：功能导览
-
-    private var featuresPage: some View {
-        VStack(alignment: .leading, spacing: 22) {
-            Spacer()
-            Text("What waits inside")
-                .font(AppFont.display(26))
-                .foregroundStyle(Theme.goldBright)
-
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
-                featureTile("book.pages.fill", "Full Reading", "个人全盘解读")
-                featureTile("sun.min.fill", "Daily Fortune", "每日运势")
-                featureTile("person.crop.circle.badge.checkmark", "Star Twin", "名人同盘")
-                featureTile("person.2.fill", "Synastry", "好友合盘")
-                featureTile("scroll.fill", "Almanac", "今日黄历")
-                featureTile("moon.stars.fill", "Ask the Oracle", "问事求签")
-            }
-            Spacer()
-        }
-        .padding(28)
-    }
-
-    private func featureTile(_ icon: String, _ title: String, _ zh: String) -> some View {
-        VStack(spacing: 8) {
-            Image(systemName: icon)
-                .font(AppFont.title(20))
-                .foregroundStyle(Theme.gold)
-            Text(title)
-                .font(AppFont.body(13, weight: .semibold))
-                .foregroundStyle(Theme.textPrimary)
-            Text(zh)
-                .font(AppFont.cjk(10))
-                .foregroundStyle(Theme.gold.opacity(0.75))
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 18)
-        .background(Theme.cardSolid.opacity(0.8))
-        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-    }
-
-    // MARK: - 第 4 步：引导出盘
-
-    private var birthFormPage: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                Text("Let's cast your chart")
-                    .font(AppFont.display(24))
-                    .foregroundStyle(Theme.goldBright)
-                Text("Tell the stars when you arrived. 先排一张自己的盘。")
-                    .font(AppFont.body(13))
-                    .foregroundStyle(Theme.textSecondary)
-
-                GlassCard(padding: 14) {
-                    VStack(spacing: 12) {
-                        HStack {
-                            Text("Name")
-                                .font(AppFont.body(13))
-                                .foregroundStyle(Theme.textSecondary)
-                            TextField("Your name", text: $name)
-                                .multilineTextAlignment(.trailing)
-                                .foregroundStyle(Theme.textPrimary)
-                                .frame(maxWidth: .infinity)
-                                .contentShape(Rectangle())
-                        }
-                        Divider().overlay(Theme.gold.opacity(0.2))
-                        Picker("Gender", selection: $gender) {
-                            Text("Male 男").tag(0)
-                            Text("Female 女").tag(1)
-                        }
-                        .pickerStyle(.segmented)
-                        Divider().overlay(Theme.gold.opacity(0.2))
-                        DatePicker("Birth date", selection: $birthDate, displayedComponents: .date)
-                            .foregroundStyle(Theme.textPrimary)
-                        Toggle("Birth time unknown 时辰未知", isOn: $unknownTime)
-                            .tint(Theme.gold)
-                            .foregroundStyle(Theme.textPrimary)
-                        if !unknownTime {
-                            DatePicker("Birth time", selection: $birthTime, displayedComponents: .hourAndMinute)
-                                .foregroundStyle(Theme.textPrimary)
-                        }
-                        Divider().overlay(Theme.gold.opacity(0.2))
-                        Button {
-                            showPlaceSearch = true
-                        } label: {
-                            HStack {
-                                Image(systemName: "mappin.and.ellipse")
-                                    .foregroundStyle(Theme.gold)
-                                Text(place?.name ?? "Birthplace 出生地")
-                                    .foregroundStyle(place == nil ? Theme.textSecondary : Theme.textPrimary)
-                                Spacer()
-                                Image(systemName: "chevron.right")
-                                    .font(AppFont.caption(10))
-                                    .foregroundStyle(Theme.textTertiary)
-                            }
-                        }
-                    }
+    private var navigationBar: some View {
+        HStack(spacing: 12) {
+            if page > 0 {
+                Button {
+                    movePage(by: -1)
+                } label: {
+                    Image(systemName: "chevron.backward")
+                        .font(.body.weight(.semibold))
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
                 }
+                .accessibilityLabel("Back")
             }
-            .padding(24)
+            Spacer(minLength: 0)
+            Button {
+                complete(skipped: true)
+            } label: {
+                Text("Skip for now")
+                    .font(.subheadline)
+                    .multilineTextAlignment(.trailing)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+            }
         }
+        .buttonStyle(.borderless)
+        .disabled(isCasting)
+        .padding(.horizontal, 20)
+        .frame(maxWidth: 560)
+        .frame(maxWidth: .infinity)
     }
-
-    // MARK: - 底部按钮
 
     private var bottomBar: some View {
-        VStack(spacing: 10) {
-            if page < 3 {
-                Button {
-                    withAnimation { page += 1 }
-                } label: {
-                    Text(page == 0 ? "Begin 开始" : "Continue 继续")
-                        .font(AppFont.title(16))
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 14)
-                        .background(Theme.goldGradient)
-                        .foregroundStyle(Theme.bgTop)
-                        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                }
-                .padding(.horizontal, 28)
-
-                Button("Skip for now 先跳过") {
-                    complete(skipped: true)
-                }
-                .font(AppFont.body(13))
-                .foregroundStyle(Theme.textTertiary)
+        Group {
+            if page == Self.pageCount - 1 || isCasting {
+                ChartPrimaryAction(title: "Create my birth chart", isWorking: isCasting, action: cast)
+            } else if page == 0 {
+                ChartPrimaryAction(title: "Get started") { movePage(by: 1) }
             } else {
-                Button(action: cast) {
-                    HStack {
-                        if isCasting { ProgressView().tint(Theme.bgTop) }
-                        Text("Cast My Chart 排我的命盘")
-                            .font(AppFont.title(16))
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 14)
-                    .background(Theme.goldGradient)
-                    .foregroundStyle(Theme.bgTop)
-                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                }
-                .disabled(isCasting)
-                .padding(.horizontal, 28)
-
-                Button("Skip for now 先跳过") {
-                    complete(skipped: true)
-                }
-                .font(AppFont.body(13))
-                .foregroundStyle(Theme.textTertiary)
+                ChartPrimaryAction(title: "Continue") { movePage(by: 1) }
             }
         }
-        .padding(.bottom, 18)
+    }
+
+    private func movePage(by delta: Int) {
+        guard !isCasting, (0..<Self.pageCount).contains(page + delta) else { return }
+        nameFocused = false
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.25)) {
+            page += delta
+        }
+    }
+
+    private var welcomePage: some View {
+        scrollPage {
+            pageHeading(step: 1, title: "Purple Star: Zi Wei Dou Shu")
+            Text("A birth chart from Chinese astrology")
+                .font(.subheadline)
+                .foregroundStyle(Theme.gold)
+            Text("Read your chart as twelve areas of life, from relationships to work. Your chart is calculated on your device.")
+                .font(.body)
+                .foregroundStyle(.secondary)
+            LuopanView(size: verticalSizeClass == .compact ? 120 : 176, animated: !reduceMotion)
+                .id(reduceMotion)
+                .frame(maxWidth: .infinity)
+                .accessibilityHidden(true)
+                .allowsHitTesting(false)
+        }
+    }
+
+    private var howItWorksPage: some View {
+        scrollPage {
+            pageHeading(step: 2, title: "How your chart works")
+            VStack(alignment: .leading, spacing: 0) {
+                guideRow("Your birth moment", icon: "clock",
+                         detail: "Use the local time shown on your birth record. If you don’t know it, you can still explore a limited reading.")
+                Divider()
+                guideRow("True Solar Time", icon: "sun.max",
+                         detail: "Local solar time follows the sun at your birthplace, not just the time on the clock.")
+                Divider()
+                guideRow("Your Star Map", icon: "square.grid.3x3.middle.filled",
+                         detail: "Each palace is an area of life. Start with the Life Palace for the chart’s central themes.")
+            }
+        }
+    }
+
+    private var featuresPage: some View {
+        scrollPage {
+            pageHeading(step: 3, title: "Where to start")
+            VStack(alignment: .leading, spacing: 0) {
+                guideRow("My Full Reading", icon: "book.pages")
+                Divider()
+                guideRow("Daily Fortune", icon: "sun.min")
+                Divider()
+                guideRow("Star Twin", icon: "person.crop.circle.badge.checkmark")
+                Divider()
+                guideRow("Synastry 合盘", icon: "person.2")
+                Divider()
+                guideRow("Almanac", icon: "scroll")
+                Divider()
+                guideRow("Ask the Oracle 问事求签", icon: "moon.stars")
+            }
+        }
+    }
+
+    private func scrollPage<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16, content: content)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 24)
+                .padding(.vertical, 16)
+                .frame(maxWidth: 560)
+                .frame(maxWidth: .infinity)
+        }
+    }
+
+    private func pageHeading(step: Int, title: LocalizedStringKey) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 12) {
+                ProgressView(value: Double(step), total: Double(Self.pageCount))
+                    .frame(maxWidth: 96)
+                    .accessibilityHidden(true)
+                Text("\(step) / \(Self.pageCount)")
+                    .font(.footnote.monospacedDigit())
+                    .foregroundStyle(.secondary)
+                    .fixedSize()
+            }
+            .accessibilityElement(children: .combine)
+            Text(title)
+                .font(.largeTitle.weight(.semibold))
+                .accessibilityAddTraits(.isHeader)
+        }
+    }
+
+    private func guideRow(_ title: LocalizedStringKey, icon: String, detail: LocalizedStringKey? = nil) -> some View {
+        Label {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title).font(.headline)
+                if let detail {
+                    Text(detail)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+            }
+        } icon: {
+            Image(systemName: icon)
+                .font(.body)
+                .foregroundStyle(Theme.gold)
+                .frame(width: 28)
+                .accessibilityHidden(true)
+        }
+        .padding(.vertical, 12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+
+    private var birthFormPage: some View {
+        Form {
+            Section {
+                pageHeading(step: 4, title: "Let's cast your chart")
+                    .padding(.vertical, 4)
+                    .listRowBackground(Color.clear)
+            }
+            ChartBirthSections(
+                name: $name, gender: $gender, male: 0, female: 1,
+                birthDate: $birthDate, birthTime: $birthTime, unknownTime: $unknownTime,
+                place: place, nameFocused: $nameFocused
+            ) {
+                nameFocused = false
+                showPlaceSearch = true
+            }
+            .disabled(isCasting)
+        }
+        .formStyle(.grouped)
+        .scrollContentBackground(.hidden)
+        .scrollDismissesKeyboard(.interactively)
     }
 
     // MARK: - 出盘
 
     private func cast() {
+        guard !isCasting else { return }
+        nameFocused = false
+        let offset = place?.offset(on: birthDate, at: unknownTime ? nil : birthTime)
+        guard place == nil || offset != nil else {
+            errorMessage = String(localized: "This time did not occur at the birthplace because the clocks changed. Check your birth record and enter another time.")
+            return
+        }
         isCasting = true
-        let cal = Calendar.current
+        let cal = BirthClock.calendar
         let d = cal.dateComponents([.year, .month, .day], from: birthDate)
         let t = cal.dateComponents([.hour, .minute], from: birthTime)
         let input = BirthInput(
@@ -278,8 +248,8 @@ struct OnboardingView: View {
             gender: gender == 0 ? "male" : "female",
             unknownTime: unknownTime,
             longitude: place?.longitude,
-            utcOffsetMinutes: place?.utcOffsetMinutes ?? 480,
-            leapMonth: nil, name: name.isEmpty ? "Me" : name, province: nil, city: place?.name
+            utcOffsetMinutes: offset,
+            leapMonth: nil, name: name.isEmpty ? "Me" : name, province: nil, city: place?.name, birthplaceTimeZoneID: place?.timeZoneId
         )
         DispatchQueue.global(qos: .userInitiated).async {
             do {

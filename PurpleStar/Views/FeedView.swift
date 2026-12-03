@@ -294,85 +294,13 @@ struct FeedView: View {
                     .italic()
             }
             .padding(.vertical, 6)
-            .contextMenu {
-                let data = renderSignPoster(sign)
-                ShareLink(
-                    item: PosterShareItem(data: data),
-                    preview: SharePreview("Today's Sign · \(sign.rank)",
-                                          image: Image(uiImage: UIImage(data: data) ?? UIImage()))
-                ) {
-                    Label("Share this sign 晒签", systemImage: "square.and.arrow.up")
-                }
-            }
+            PosterButton(poster: SharePoster(edition: "Daily sign", headline: sign.line,
+                                             bodyText: sign.hint, note: sign.rank, branches: 2))
+                .font(.subheadline.weight(.medium))
         } header: {
             sectionHeader("Today's Sign", chinese: "每日一签")
         }
     }
-
-    private func renderSignPoster(_ sign: DailySign.Sign) -> Data {
-        let poster = ZStack {
-            Theme.heroGradient
-            VStack(spacing: 16) {
-                Text("✦ Purple Star Astrology ✦")
-                    .font(AppFont.cjk(13))
-                    .foregroundStyle(Theme.gold.opacity(0.9))
-                Text(sign.rank)
-                    .font(AppFont.title(20))
-                    .foregroundStyle(Theme.goldBright)
-                Text(sign.line)
-                    .font(AppFont.display(24))
-                    .foregroundStyle(.white)
-                    .multilineTextAlignment(.center)
-                Text(sign.hint)
-                    .font(AppFont.body(14))
-                    .foregroundStyle(Theme.gold.opacity(0.9))
-                    .italic()
-                Text("紫微斗数 · 每日一签")
-                    .font(AppFont.cjk(11))
-                    .foregroundStyle(Theme.textTertiary)
-            }
-            .padding(36)
-        }
-        .frame(width: 390, height: 520)
-        let renderer = ImageRenderer(content: poster)
-        renderer.scale = 3
-        return renderer.uiImage?.pngData() ?? Data()
-    }
-
-    private func renderFortunePoster(_ fortune: DailyFortune) -> Data {
-        let poster = ZStack {
-            Theme.heroGradient
-            VStack(spacing: 16) {
-                Text("✦ Purple Star Astrology ✦")
-                    .font(AppFont.cjk(13))
-                    .foregroundStyle(Theme.gold.opacity(0.9))
-                Text(fortune.theme)
-                    .font(AppFont.display(28))
-                    .foregroundStyle(Color(hex: "F2D9A0"))
-                    .multilineTextAlignment(.center)
-                Text(fortune.focusArea)
-                    .font(AppFont.body(13))
-                    .foregroundStyle(Theme.gold.opacity(0.85))
-                Text(fortune.guidance)
-                    .font(AppFont.body(15))
-                    .foregroundStyle(.white.opacity(0.9))
-                    .multilineTextAlignment(.center)
-                Text("✦ " + fortune.luckyLine)
-                    .font(AppFont.body(13))
-                    .foregroundStyle(Theme.gold.opacity(0.9))
-                Text("紫微斗数 · 每日运势")
-                    .font(AppFont.cjk(11))
-                    .foregroundStyle(Theme.textTertiary)
-            }
-            .padding(36)
-        }
-        .frame(width: 390, height: 520)
-        let renderer = ImageRenderer(content: poster)
-        renderer.scale = 3
-        return renderer.uiImage?.pngData() ?? Data()
-    }
-
-    // MARK: - 日运卡尾区：幸运色 / 当前时辰 / 打卡 streak
 
     private var todayFooter: some View {
         let color = TodayContext.luckyColor()
@@ -480,12 +408,6 @@ struct FeedView: View {
                 Label("Prediction Journal 预言日志", systemImage: "checkmark.seal")
                     .foregroundStyle(Theme.textPrimary)
             }
-            NavigationLink {
-                AIChatView()
-            } label: {
-                Label("Ask the Stars (AI) 星语", systemImage: "sparkles")
-                    .foregroundStyle(Theme.textPrimary)
-            }
         }
     }
 
@@ -513,16 +435,9 @@ struct FeedView: View {
                         .italic()
                 }
                 .padding(.vertical, 6)
-                .contextMenu {
-                    let data = renderFortunePoster(fortune)
-                    ShareLink(
-                        item: PosterShareItem(data: data),
-                        preview: SharePreview("Today · \(fortune.theme)",
-                                              image: Image(uiImage: UIImage(data: data) ?? UIImage()))
-                    ) {
-                        Label("Share today's fortune 晒今日运势", systemImage: "square.and.arrow.up")
-                    }
-                }
+                PosterButton(poster: SharePoster(edition: "Daily reading", headline: fortune.theme,
+                    bodyText: fortune.guidance, note: fortune.focusArea, branches: 4))
+                    .font(.subheadline.weight(.medium))
             } else {
                 Text("Cast your chart to unlock your daily reading.")
                     .foregroundStyle(Theme.textSecondary)

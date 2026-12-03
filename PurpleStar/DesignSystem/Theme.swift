@@ -22,19 +22,16 @@ extension Color {
 enum Theme {
 
     // MARK: 背景
-    static let bgTop = Color(red: 0.05, green: 0.06, blue: 0.14)
-    static let bgBottom = Color(red: 0.10, green: 0.08, blue: 0.25)
-    static let heroGradient = LinearGradient(
-        colors: [bgTop, bgBottom], startPoint: .top, endPoint: .bottom
-    )
+    static let bgTop = Color(hex: "14151B")
+    static let bgBottom = Color(hex: "191A20")
+    static let heroGradient = LinearGradient(colors: [bgTop, bgBottom], startPoint: .top, endPoint: .bottom)
 
-    // MARK: 面
-    static let card = Color.white.opacity(0.055)
-    static let cardSolid = Color(red: 0.11, green: 0.10, blue: 0.22)
-    static let cardStroke = Color(red: 0.85, green: 0.70, blue: 0.42).opacity(0.16)
+    static let card = Color.white.opacity(0.06)
+    static let cardSolid = Color(hex: "22232B")
+    static let cardStroke = Color.white.opacity(0.12)
 
     // MARK: 主色
-    static let gold = Color(red: 0.85, green: 0.70, blue: 0.42)          // 金（主线）
+    static let gold = Color(hex: "D6B987")          // 金（主线）
     static let goldBright = Color(red: 0.96, green: 0.85, blue: 0.58)    // 亮金
     static let vermilion = Color(red: 0.86, green: 0.33, blue: 0.25)     // 朱砂
     static let jade = Color(red: 0.36, green: 0.72, blue: 0.62)          // 玉
@@ -42,12 +39,12 @@ enum Theme {
 
     // MARK: 文字
     static let textPrimary = Color.white.opacity(0.94)
-    static let textSecondary = Color.white.opacity(0.62)
-    static let textTertiary = Color.white.opacity(0.38)
+    static let textSecondary = Color(hex: "BFBEC6")
+    static let textTertiary = Color(hex: "A7A6AE")
 
     // MARK: 渐变
     static let goldGradient = LinearGradient(
-        colors: [goldBright, gold], startPoint: .topLeading, endPoint: .bottomTrailing
+        colors: [gold, gold], startPoint: .topLeading, endPoint: .bottomTrailing
     )
 
     /// 四化配色：禄=玉、权=金橙、科=星紫、忌=朱砂
@@ -73,7 +70,7 @@ enum Theme {
 enum AppFont {
     /// 大标题（serif，西方编辑感）
     static func display(_ size: CGFloat) -> Font {
-        .system(size: size, weight: .bold, design: .serif)
+        .system(size: size, weight: .semibold, design: .serif)
     }
     /// 小节标题（serif semibold）
     static func title(_ size: CGFloat) -> Font {

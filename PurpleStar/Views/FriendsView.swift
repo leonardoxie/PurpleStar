@@ -254,10 +254,11 @@ struct FriendEditView: View {
 
     @State private var name = ""
     @State private var isMale = true
-    @State private var birthDate = Calendar.current.date(from: DateComponents(year: 1995, month: 1, day: 1)) ?? Date()
-    @State private var birthTime = Calendar.current.date(from: DateComponents(hour: 12, minute: 0)) ?? Date()
+    @State private var birthDate = BirthClock.calendar.date(from: DateComponents(year: 1995, month: 1, day: 1)) ?? Date()
+    @State private var birthTime = BirthClock.calendar.date(from: DateComponents(hour: 12, minute: 0)) ?? Date()
     @State private var unknownTime = false
     @State private var place: BirthPlace?
+    @State private var invalidBirthTime = false
     @State private var showPlaceSearch = false
 
     private var source: BirthInput? { friend?.input ?? prefill }
@@ -340,6 +341,13 @@ struct FriendEditView: View {
                     place = picked
                 }
             }
+            .environment(\.calendar, BirthClock.calendar)
+            .environment(\.timeZone, BirthClock.calendar.timeZone)
+            .alert("Check the birth time", isPresented: $invalidBirthTime) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text("This time did not occur at the birthplace because the clocks changed. Check your birth record and enter another time.")
+            }
             .onAppear(perform: preload)
         }
         .preferredColorScheme(.dark)
@@ -350,36 +358,42 @@ struct FriendEditView: View {
         name = friend?.name ?? input.name ?? ""
         isMale = input.gender == "male"
         unknownTime = input.unknownTime == true
-        if let d = Calendar.current.date(from: DateComponents(year: input.year, month: input.month, day: input.day)) {
+        if let d = BirthClock.calendar.date(from: DateComponents(year: input.year, month: input.month, day: input.day)) {
             birthDate = d
         }
-        if let t = Calendar.current.date(from: DateComponents(hour: input.clockHour, minute: input.clockMinute)) {
+        if let t = BirthClock.calendar.date(from: DateComponents(hour: input.clockHour, minute: input.clockMinute)) {
             birthTime = t
         }
         if input.longitude != nil || input.city != nil {
             place = BirthPlace(name: input.city ?? "Birthplace",
                                longitude: input.longitude ?? 0,
                                utcOffsetMinutes: input.utcOffsetMinutes ?? 480,
-                               timeZoneId: nil)
+                               timeZoneId: input.birthplaceTimeZoneID)
         }
     }
 
     private func save() {
+        let offset = place?.offset(on: birthDate, at: unknownTime ? nil : birthTime)
+        guard place == nil || offset != nil else {
+            invalidBirthTime = true
+            return
+        }
         name = name.components(separatedBy: .controlCharacters).joined()
             .trimmingCharacters(in: .whitespacesAndNewlines)
-        let dc = Calendar.current.dateComponents([.year, .month, .day], from: birthDate)
-        let tc = Calendar.current.dateComponents([.hour, .minute], from: birthTime)
+        let dc = BirthClock.calendar.dateComponents([.year, .month, .day], from: birthDate)
+        let tc = BirthClock.calendar.dateComponents([.hour, .minute], from: birthTime)
         let input = BirthInput(
             year: dc.year ?? 1995, month: dc.month ?? 1, day: dc.day ?? 1,
             clockHour: tc.hour ?? 12, clockMinute: tc.minute ?? 0,
             gender: isMale ? "male" : "female",
             unknownTime: unknownTime ? true : nil,
             longitude: place?.longitude ?? source?.longitude,
-            utcOffsetMinutes: place?.utcOffsetMinutes ?? source?.utcOffsetMinutes,
+            utcOffsetMinutes: offset ?? source?.utcOffsetMinutes,
             leapMonth: source?.leapMonth,
             name: name,
             province: source?.province,
-            city: place?.name ?? source?.city
+            city: place?.name ?? source?.city,
+            birthplaceTimeZoneID: place?.timeZoneId ?? source?.birthplaceTimeZoneID
         )
         onSave(Friend(id: friend?.id ?? UUID(), name: name, input: input, createdAt: friend?.createdAt ?? Date()))
         dismiss()
@@ -394,8 +408,7 @@ struct InviteTeaseView: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var tease: FriendTeaseResult?
-    @State private var posterImage: UIImage?
-    @State private var shareItem: PosterShareItem?
+    @State private var inviteError = false
 
     var body: some View {
         NavigationStack {
@@ -405,20 +418,11 @@ struct InviteTeaseView: View {
                     VStack(spacing: 16) {
                         if let tease {
                             teaseCard(tease)
-                            if let shareItem {
-                                ShareLink(
-                                    item: shareItem,
-                                    preview: SharePreview(
-                                        "I cast your chart — Purple Star Astrology",
-                                        image: Image(uiImage: posterImage ?? UIImage())
-                                    )
-                                ) {
-                                    PrimaryGoldButton(title: "Send the Tease", chinese: "发给 TA") {}
-                                }
-                            }
-                            Text("They'll need Purple Star to see the full chart. That's the point. 😉")
-                                .font(AppFont.caption(10))
-                                .foregroundColor(Theme.textTertiary)
+                            PosterButton(poster: SharePoster(edition: "A chart for a friend",
+                                headline: tease.headline ?? String(localized: "A chart for a friend"),
+                                bodyText: tease.detail ?? "", branches: 10))
+                        } else if inviteError {
+                            ContentUnavailableView("Could not read the chart", systemImage: "exclamationmark.circle")
                         } else {
                             ProgressView().tint(Theme.gold).padding(.top, 60)
                         }
@@ -442,18 +446,17 @@ struct InviteTeaseView: View {
         DispatchQueue.global(qos: .userInitiated).async {
             do {
                 let chart = try ZiweiEngine.shared.generate(friend.input)
-                guard let birth = chart.chart.birthInfo else { return }
+                guard let birth = chart.chart.birthInfo else {
+                    DispatchQueue.main.async { inviteError = true }
+                    return
+                }
                 let t = try ZiweiEngine.shared.friendTease(birth: birth)
                 DispatchQueue.main.async {
                     self.tease = t
-                    self.renderPoster(t)
                 }
             } catch {
                 DispatchQueue.main.async {
-                    self.tease = FriendTeaseResult(ok: true, error: nil,
-                        headline: "I cast your chart.",
-                        detail: "There is a story written in your stars. Install Purple Star to read it.",
-                        starName: nil, palaceName: nil, mingStars: nil, wuxingJuName: nil)
+                    self.inviteError = true
                 }
             }
         }
@@ -483,64 +486,6 @@ struct InviteTeaseView: View {
                     }
                 }
             }
-        }
-    }
-
-    private func renderPoster(_ t: FriendTeaseResult) {
-        let poster = TeasePosterView(friendName: friend.name, tease: t)
-        let renderer = ImageRenderer(content: poster.frame(width: 360, height: 480))
-        renderer.scale = 3
-        if let ui = renderer.uiImage, let data = ui.pngData() {
-            self.posterImage = ui
-            self.shareItem = PosterShareItem(data: data)
-        }
-    }
-}
-
-struct TeasePosterView: View {
-    let friendName: String
-    let tease: FriendTeaseResult
-
-    var body: some View {
-        ZStack {
-            Theme.heroGradient
-
-            VStack(spacing: 16) {
-                LuopanView(size: 140, highlightBranch: nil, animated: false)
-                    .padding(.top, 26)
-
-                Text("FOR \(friendName.uppercased())")
-                    .font(AppFont.caption(11, weight: .bold))
-                    .foregroundColor(Theme.gold)
-                    .tracking(3)
-
-                Text(tease.headline ?? "I cast your chart.")
-                    .font(AppFont.display(26))
-                    .foregroundColor(Theme.textPrimary)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 26)
-                    .fixedSize(horizontal: false, vertical: true)
-
-                Text(tease.detail ?? "")
-                    .font(AppFont.body(13))
-                    .foregroundColor(Theme.textSecondary)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, 30)
-                    .fixedSize(horizontal: false, vertical: true)
-
-                Spacer()
-
-                VStack(spacing: 4) {
-                    Text("The rest of your chart is waiting.")
-                        .font(AppFont.title(14))
-                        .foregroundColor(Theme.goldBright)
-                    Text("✦ Purple Star Astrology · 紫微斗数 ✦")
-                        .font(AppFont.caption(9))
-                        .foregroundColor(Theme.textTertiary)
-                }
-                .padding(.bottom, 22)
-            }
-            .padding(.horizontal, 14)
         }
     }
 }

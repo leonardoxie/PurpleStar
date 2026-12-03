@@ -10,8 +10,6 @@ struct CompareView: View {
 
     @State private var result: CompareResult?
     @State private var errorMessage: String?
-    @State private var posterImage: UIImage?
-    @State private var shareItem: PosterShareItem?
 
     var body: some View {
         ZStack {
@@ -31,7 +29,10 @@ struct CompareView: View {
                         if let notes = result.spouseNotes, !notes.isEmpty {
                             spouseNotesCard(notes)
                         }
-                        shareSection
+                        if let score = result.score {
+                            PosterButton(poster: SharePoster(edition: "Chart comparison", headline: "\(score) / 100",
+                                bodyText: result.highlights?.first ?? "", branches: 6))
+                        }
                     } else if let errorMessage {
                         GlassCard(padding: 16) {
                             Text(errorMessage)
@@ -67,7 +68,6 @@ struct CompareView: View {
                 let r = try ZiweiEngine.shared.compareCharts(a: birthA, b: birthB)
                 DispatchQueue.main.async {
                     self.result = r
-                    self.renderPoster(r)
                 }
             } catch {
                 DispatchQueue.main.async { self.errorMessage = error.localizedDescription }
@@ -239,95 +239,6 @@ struct CompareView: View {
                     .font(AppFont.caption(8))
                     .foregroundColor(Theme.textTertiary)
             }
-        }
-    }
-
-    // MARK: - 分享判词卡
-
-    private var shareSection: some View {
-        VStack(spacing: 10) {
-            if let shareItem {
-                ShareLink(
-                    item: shareItem,
-                    preview: SharePreview(
-                        "Our cosmic match — Purple Star Astrology",
-                        image: Image(uiImage: posterImage ?? UIImage())
-                    )
-                ) {
-                    PrimaryGoldButton(title: "Share the Verdict", chinese: "晒出合盘判词") {}
-                }
-            } else {
-                ProgressView().tint(Theme.gold)
-            }
-        }
-    }
-
-    private func renderPoster(_ r: CompareResult) {
-        let poster = VerdictPosterView(aName: aName, bName: bName, result: r)
-        let renderer = ImageRenderer(content: poster.frame(width: 360, height: 480))
-        renderer.scale = 3
-        if let ui = renderer.uiImage, let data = ui.pngData() {
-            self.posterImage = ui
-            self.shareItem = PosterShareItem(data: data)
-        }
-    }
-}
-
-// MARK: - 合盘判词海报
-
-struct VerdictPosterView: View {
-    let aName: String
-    let bName: String
-    let result: CompareResult
-
-    var body: some View {
-        ZStack {
-            Theme.heroGradient
-
-            VStack(spacing: 14) {
-                LuopanView(size: 130, highlightBranch: nil, animated: false)
-                    .padding(.top, 24)
-
-                Text("OUR COSMIC MATCH")
-                    .font(AppFont.caption(11, weight: .bold))
-                    .foregroundColor(Theme.gold)
-                    .tracking(4)
-
-                Text("\(aName) × \(bName)")
-                    .font(AppFont.display(28))
-                    .foregroundColor(Theme.textPrimary)
-                    .lineLimit(1)
-
-                Text("\(result.score ?? 0)")
-                    .font(AppFont.display(64))
-                    .foregroundColor(Theme.goldBright)
-                Text("SYNASTRY SCORE · 合盘分")
-                    .font(AppFont.caption(9, weight: .bold))
-                    .tracking(2)
-                    .foregroundColor(Theme.textTertiary)
-
-                if let first = result.highlights?.first {
-                    Text(first)
-                        .font(AppFont.body(12))
-                        .foregroundColor(Theme.textSecondary)
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal, 32)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-
-                Spacer()
-
-                VStack(spacing: 3) {
-                    Text("✦ Purple Star Astrology ✦")
-                        .font(AppFont.title(13))
-                        .foregroundColor(Theme.gold)
-                    Text("紫微斗数 · Compare yours at Purple Star")
-                        .font(AppFont.caption(8))
-                        .foregroundColor(Theme.textTertiary)
-                }
-                .padding(.bottom, 20)
-            }
-            .padding(.horizontal, 14)
         }
     }
 }

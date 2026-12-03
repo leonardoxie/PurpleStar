@@ -1,26 +1,19 @@
 import SwiftUI
 
-/// 出生信息录入 · Native iOS form：
-/// insetGrouped List 分节（命主 / 生辰 / 出生地 / 真太阳时实时预览）+ MapKit 选点 + 金色排盘主按钮。
-/// 数据流与 v0.1 完全一致：BirthInput 构造 → ZiweiEngine.shared.generate(input)。
 struct BirthInputView: View {
-
-    // MARK: - State
-
     @State private var name = ""
     @State private var isMale = true
-    @State private var birthDate = Calendar.current.date(from: DateComponents(year: 1990, month: 1, day: 1)) ?? Date()
-    @State private var birthTime = Calendar.current.date(from: DateComponents(hour: 12, minute: 0)) ?? Date()
+    @State private var birthDate = BirthClock.calendar.date(from: DateComponents(year: 1990, month: 1, day: 1)) ?? Date()
+    @State private var birthTime = BirthClock.calendar.date(from: DateComponents(hour: 12, minute: 0)) ?? Date()
     @State private var unknownTime = false
-
-    /// MapKit 选点结果（替代旧版手动经度/时区输入）
     @State private var place: BirthPlace?
     @State private var showPlaceSearch = false
+    @FocusState private var nameFocused: Bool
 
-    /// 真太阳时实时预览（后台计算 + 300ms 防抖）
     @State private var previewMeta: ChartMeta?
     @State private var previewing = false
     @State private var previewWork: DispatchWorkItem?
+    @State private var previewRevision = 0
 
     @State private var isCasting = false
     @State private var errorMessage: String?
@@ -31,20 +24,41 @@ struct BirthInputView: View {
         "Wu 午", "Wei 未", "Shen 申", "You 酉", "Xu 戌", "Hai 亥"
     ]
 
-    // MARK: - Body
-
     var body: some View {
-        List {
-            headerSection
-            detailsSection
-            momentSection
-            placeSection
+        Form {
+            Section {
+                Text("Birth details")
+                    .font(.title2.weight(.semibold))
+                    .accessibilityAddTraits(.isHeader)
+                    .padding(.vertical, 4)
+                    .listRowBackground(Color.clear)
+            }
+            ChartBirthSections(
+                name: $name, gender: $isMale, male: true, female: false,
+                birthDate: $birthDate, birthTime: $birthTime, unknownTime: $unknownTime,
+                place: place, nameFocused: $nameFocused, showsPlaceCoordinates: true
+            ) {
+                nameFocused = false
+                showPlaceSearch = true
+            }
+            .disabled(isCasting)
             previewSection
-            castSection
+            Section {
+                Text("For reflection and entertainment. Not professional advice. 仅供反思与娱乐，不构成专业建议。")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .listRowBackground(Color.clear)
+            }
         }
-        .listStyle(.insetGrouped)
+        .formStyle(.grouped)
         .scrollContentBackground(.hidden)
+        .scrollDismissesKeyboard(.interactively)
         .background(Theme.bgBottom.ignoresSafeArea())
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if !nameFocused {
+                ChartPrimaryAction(title: "Cast Chart", isWorking: isCasting, action: cast)
+            }
+        }
         .tint(Theme.gold)
         .preferredColorScheme(.dark)
         .navigationTitle("New Chart")
@@ -78,244 +92,68 @@ struct BirthInputView: View {
         }
     }
 
-    // MARK: - Sections
-
-    private var headerSection: some View {
-        Section {
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Tell the stars when you arrived")
-                    .font(AppFont.display(24))
-                    .foregroundStyle(Theme.goldBright)
-                Text("出生信息 · Birth Particulars")
-                    .font(AppFont.cjk(13))
-                    .foregroundStyle(Theme.gold.opacity(0.8))
-                GoldHairline()
-                    .frame(width: 64)
-                Text("The more precise your birth moment, the finer the chart. If the hour is uncertain, mark it unknown and we will read the palaces only.")
-                    .font(AppFont.body(13))
-                    .foregroundStyle(Theme.textSecondary)
-                    .lineSpacing(3)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .padding(.vertical, 6)
-            .listRowBackground(Color.clear)
-        }
-    }
-
-    /// 命主 · Your Details
-    private var detailsSection: some View {
-        Section {
-            HStack(spacing: 12) {
-                Image(systemName: "person.crop.circle")
-                    .foregroundStyle(Theme.gold)
-                    .frame(width: 22)
-                TextField("Name (optional)", text: $name)
-                    .font(AppFont.body(15))
-                    .foregroundStyle(Theme.textPrimary)
-                    .frame(maxWidth: .infinity)
-                    .contentShape(Rectangle())
-            }
-            HStack(spacing: 12) {
-                Image(systemName: "figure.stand")
-                    .foregroundStyle(Theme.gold)
-                    .frame(width: 22)
-                Picker("Gender", selection: $isMale) {
-                    Text("Male 男").tag(true)
-                    Text("Female 女").tag(false)
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-            }
-        } header: {
-            sectionHeader(english: "Your Details", chinese: "命主")
-        }
-    }
-
-    /// 生辰 · Birth Moment
-    private var momentSection: some View {
-        Section {
-            HStack(spacing: 12) {
-                Image(systemName: "calendar")
-                    .foregroundStyle(Theme.gold)
-                    .frame(width: 22)
-                DatePicker("Birth date", selection: $birthDate, displayedComponents: .date)
-                    .font(AppFont.body(15))
-                    .labelsHidden()
-            }
-            HStack(spacing: 12) {
-                Image(systemName: "clock.badge.questionmark")
-                    .foregroundStyle(Theme.gold)
-                    .frame(width: 22)
-                Toggle(isOn: $unknownTime) {
-                    HStack(spacing: 6) {
-                        Text("Birth time unknown")
-                            .font(AppFont.body(15))
-                        Text("时辰未知")
-                            .font(AppFont.cjk(11))
-                            .foregroundStyle(Theme.gold.opacity(0.75))
-                    }
-                }
-            }
-            if !unknownTime {
-                HStack(spacing: 12) {
-                    Image(systemName: "clock")
-                        .foregroundStyle(Theme.gold)
-                        .frame(width: 22)
-                    DatePicker("Birth time", selection: $birthTime, displayedComponents: .hourAndMinute)
-                        .font(AppFont.body(15))
-                        .labelsHidden()
-                }
-                .transition(.opacity.combined(with: .move(edge: .top)))
-            }
-        } header: {
-            sectionHeader(english: "Birth Moment", chinese: "生辰")
-        } footer: {
-            Text("A chart born in the late Zi hour (23:00–23:59) is cast on the next day — the classic rule. 晚子时按次日。\n\nFor reflection and entertainment. Not professional advice. 仅供反思与娱乐，不构成专业建议。")
-                .font(AppFont.caption(11))
-                .foregroundStyle(Theme.textSecondary)
-        }
-        .animation(.easeInOut(duration: 0.2), value: unknownTime)
-    }
-
-    /// 出生地 · Birthplace（MapKit 选点，不再手动输入经度/时区）
-    private var placeSection: some View {
-        Section {
-            Button {
-                showPlaceSearch = true
-            } label: {
-                HStack(spacing: 12) {
-                    Image(systemName: "mappin.and.ellipse")
-                        .foregroundStyle(Theme.gold)
-                        .frame(width: 22)
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(place?.name ?? "Search city or address…")
-                            .font(AppFont.body(15))
-                            .foregroundStyle(place == nil ? Theme.textSecondary : Theme.textPrimary)
-                        if let place {
-                            Text(String(format: "Longitude %.2f° · UTC%+d:%02d",
-                                       place.longitude,
-                                       place.utcOffsetMinutes / 60,
-                                       abs(place.utcOffsetMinutes) % 60))
-                                .font(AppFont.mono(11))
-                                .foregroundStyle(Theme.gold.opacity(0.85))
-                        }
-                    }
-                    Spacer()
-                    Image(systemName: "chevron.right")
-                        .font(.caption)
-                        .foregroundStyle(Theme.textTertiary)
-                }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-        } header: {
-            sectionHeader(english: "Birthplace", chinese: "出生地")
-        } footer: {
-            Text("Search any city or address — longitude and the timezone offset for your birth date are resolved automatically.")
-                .font(AppFont.caption(11))
-                .foregroundStyle(Theme.textSecondary)
-        }
-    }
-
-    /// 实时校正 · Live Preview（真实引擎，300ms 防抖）
     private var previewSection: some View {
         Section {
-            if previewing && previewMeta == nil {
-                HStack(spacing: 10) {
+            if previewing {
+                HStack(spacing: 12) {
                     ProgressView()
+                        .accessibilityHidden(true)
                     Text("Consulting the engine…")
-                        .font(AppFont.body(13))
-                        .foregroundStyle(Theme.textSecondary)
+                        .foregroundStyle(.secondary)
                 }
             } else if let meta = previewMeta {
                 if let solar = meta.solar {
-                    metaRow(icon: "sun.max",
-                            label: "True solar time",
-                            cjk: "真太阳时",
-                            value: solar.trueSolarClock,
-                            note: String(format: "Δ %+.0f min", solar.totalCorrectionMinutes))
+                    previewRow("True Solar Time", value: solar.trueSolarClock,
+                               note: String(format: "Δ %+.0f min", solar.totalCorrectionMinutes))
                 }
-                metaRow(icon: "moon.stars",
-                        label: "Hour branch",
-                        cjk: "时辰",
-                        value: unknownTime
-                            ? "Zi 子 (default)"
-                            : Self.branchNames[meta.hourBranch % 12],
-                        note: nil)
+                previewRow("Hour branch", value: unknownTime ? "Zi 子 (default)" : Self.branchNames[meta.hourBranch % 12])
                 if meta.dayOffset != 0 {
-                    Label {
-                        Text("Late Zi hour — charts on next day 晚子时按次日")
-                            .font(AppFont.caption(11))
-                    } icon: {
-                        Image(systemName: "arrow.turn.down.right")
-                    }
-                    .foregroundStyle(Theme.gold)
+                    Label("Late Zi hour — charts on next day 晚子时按次日", systemImage: "arrow.turn.down.right")
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.gold)
                 }
             } else {
                 Text("Fill in the birth moment to see the true-solar-time correction.")
-                    .font(AppFont.body(13))
-                    .foregroundStyle(Theme.textSecondary)
+                    .foregroundStyle(.secondary)
             }
         } header: {
-            sectionHeader(english: "Live Preview", chinese: "实时校正")
+            Text("Live Preview")
         } footer: {
             Text("We correct your clock time for longitude and the Equation of Time, then map it onto the twelve traditional double-hours (时辰) — the rhythm this system has kept for a thousand years.")
-                .font(AppFont.caption(11))
-                .foregroundStyle(Theme.textSecondary)
         }
     }
 
-    /// 排盘主按钮
-    private var castSection: some View {
-        Section {
-            PrimaryGoldButton(title: "Cast Chart", chinese: "排盘", isLoading: isCasting, action: cast)
-                .disabled(isCasting)
-                .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 12, trailing: 16))
-                .listRowBackground(Color.clear)
-        }
-    }
-
-    private func metaRow(icon: String, label: String, cjk: String, value: String, note: String?) -> some View {
-        HStack(spacing: 12) {
-            Image(systemName: icon)
-                .foregroundStyle(Theme.gold)
-                .frame(width: 22)
-            HStack(spacing: 6) {
+    private func previewRow(_ label: LocalizedStringKey, value: String, note: String? = nil) -> some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                Text(label).fixedSize()
+                Spacer(minLength: 0)
+                previewValue(value, note: note, alignment: .trailing).fixedSize()
+            }
+            VStack(alignment: .leading, spacing: 4) {
                 Text(label)
-                    .font(AppFont.body(15))
-                Text(cjk)
-                    .font(AppFont.cjk(11))
-                    .foregroundStyle(Theme.gold.opacity(0.75))
-            }
-            Spacer()
-            Text(value)
-                .font(AppFont.mono(14))
-                .foregroundStyle(Theme.textPrimary)
-            if let note {
-                Text(note)
-                    .font(AppFont.mono(11))
-                    .foregroundStyle(Theme.textSecondary)
+                previewValue(value, note: note, alignment: .leading)
             }
         }
+        .accessibilityElement(children: .combine)
     }
 
-    private func sectionHeader(english: String, chinese: String) -> some View {
-        HStack(spacing: 6) {
-            Text(english.uppercased())
-                .font(AppFont.caption(11, weight: .semibold))
-                .foregroundStyle(Theme.gold)
-            Text(chinese)
-                .font(AppFont.cjk(11))
-                .foregroundStyle(Theme.gold.opacity(0.6))
+    private func previewValue(_ value: String, note: String?, alignment: HorizontalAlignment) -> some View {
+        VStack(alignment: alignment, spacing: 2) {
+            Text(value).monospacedDigit().fontWeight(.medium)
+            if let note {
+                Text(note).monospacedDigit().font(.footnote).foregroundStyle(.secondary)
+            }
         }
-        .textCase(nil)
     }
 
     // MARK: - Input 构造（与 v0.1 一致，勿改动字段）
 
-    private func makeInput() -> BirthInput {
-        let dateComponents = Calendar.current.dateComponents([.year, .month, .day], from: birthDate)
-        let timeComponents = Calendar.current.dateComponents([.hour, .minute], from: birthTime)
+    private func makeInput() -> BirthInput? {
+        let offset = place?.offset(on: birthDate, at: unknownTime ? nil : birthTime)
+        guard place == nil || offset != nil else { return nil }
+        let dateComponents = BirthClock.calendar.dateComponents([.year, .month, .day], from: birthDate)
+        let timeComponents = BirthClock.calendar.dateComponents([.hour, .minute], from: birthTime)
         return BirthInput(
             year: dateComponents.year ?? 1990,
             month: dateComponents.month ?? 1,
@@ -325,11 +163,11 @@ struct BirthInputView: View {
             gender: isMale ? "male" : "female",
             unknownTime: unknownTime ? true : nil,
             longitude: place?.longitude,
-            utcOffsetMinutes: place?.utcOffsetMinutes ?? 480,
+            utcOffsetMinutes: offset,
             leapMonth: nil,
             name: name.isEmpty ? nil : name,
             province: nil,
-            city: place?.name
+            city: place?.name, birthplaceTimeZoneID: place?.timeZoneId
         )
     }
 
@@ -337,11 +175,19 @@ struct BirthInputView: View {
 
     private func schedulePreview() {
         previewWork?.cancel()
+        previewRevision += 1
+        let revision = previewRevision
         previewing = true
-        let input = makeInput()
+        guard let input = makeInput() else {
+            previewMeta = nil
+            previewing = false
+            return
+        }
         let work = DispatchWorkItem {
             let meta = try? ZiweiEngine.shared.generate(input).meta
             DispatchQueue.main.async {
+                // cancel 不能中断已经在跑的引擎；不要展示旧输入的结果。
+                guard revision == previewRevision else { return }
                 previewMeta = meta
                 previewing = false
             }
@@ -351,11 +197,14 @@ struct BirthInputView: View {
             .asyncAfter(deadline: .now() + 0.3, execute: work)
     }
 
-    // MARK: - Actions
-
     private func cast() {
+        guard !isCasting else { return }
+        nameFocused = false
+        guard let input = makeInput() else {
+            errorMessage = String(localized: "This time did not occur at the birthplace because the clocks changed. Check your birth record and enter another time.")
+            return
+        }
         isCasting = true
-        let input = makeInput()
 
         DispatchQueue.global(qos: .userInitiated).async {
             do {
@@ -373,6 +222,162 @@ struct BirthInputView: View {
                 }
             }
         }
+    }
+}
+
+/// 两个入口只共享呈现；各自保留原有默认值、输入映射和保存流程。
+struct ChartBirthSections<Gender: Hashable>: View {
+    @Binding var name: String
+    @Binding var gender: Gender
+    let male: Gender
+    let female: Gender
+    @Binding var birthDate: Date
+    @Binding var birthTime: Date
+    @Binding var unknownTime: Bool
+    let place: BirthPlace?
+    let nameFocused: FocusState<Bool>.Binding
+    var showsPlaceCoordinates = false
+    let searchPlace: () -> Void
+
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        Section {
+            dateRow("Birth date", selection: $birthDate, components: .date)
+            if !unknownTime {
+                dateRow("Birth time", selection: $birthTime, components: .hourAndMinute)
+            }
+            Toggle("Birth time unknown", isOn: $unknownTime)
+        } header: {
+            Text("Birth date and time")
+        } footer: {
+            if unknownTime {
+                Text("The more precise your birth moment, the finer the chart. If the hour is uncertain, mark it unknown and we will read the palaces only.")
+            } else {
+                Text("A chart born in the late Zi hour (23:00–23:59) is cast on the next day — the classic rule. 晚子时按次日。")
+            }
+        }
+        Section {
+            Button(action: searchPlace) {
+                HStack(spacing: 12) {
+                    Image(systemName: "mappin.and.ellipse")
+                        .foregroundStyle(Theme.gold)
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 4) {
+                        if let place {
+                            Text(place.name).foregroundStyle(.primary)
+                            if showsPlaceCoordinates {
+                                Text(String(format: "Longitude %.2f° · UTC%+d:%02d",
+                                            place.longitude, place.utcOffsetMinutes / 60,
+                                            abs(place.utcOffsetMinutes) % 60))
+                                    .font(.footnote.monospacedDigit())
+                                    .foregroundStyle(.secondary)
+                            }
+                        } else {
+                            Text("Search city or address…").foregroundStyle(Theme.gold)
+                        }
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.forward")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .accessibilityHidden(true)
+                }
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.borderless)
+        } header: {
+            Text("Birthplace")
+        } footer: {
+            Text("Search any city or address — longitude and the timezone offset for your birth date are resolved automatically.")
+        }
+        Section("Your Details") {
+            if typeSize.isAccessibilitySize {
+                genderPicker.pickerStyle(.inline)
+            } else {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Gender").accessibilityHidden(true)
+                    genderPicker.pickerStyle(.segmented).labelsHidden()
+                }
+                .padding(.vertical, 4)
+            }
+            TextField("Name (optional)", text: $name)
+                .textContentType(.name)
+                .submitLabel(.done)
+                .focused(nameFocused)
+                .onSubmit { nameFocused.wrappedValue = false }
+        }
+    }
+
+    private var genderPicker: some View {
+        Picker("Gender", selection: $gender) {
+            Text("Male 男").tag(male)
+            Text("Female 女").tag(female)
+        }
+    }
+
+    private func dateRow(_ title: LocalizedStringKey, selection: Binding<Date>, components: DatePickerComponents) -> some View {
+        let picker = DatePicker(title, selection: selection, displayedComponents: components)
+            .environment(\.calendar, BirthClock.calendar)
+            .environment(\.timeZone, BirthClock.calendar.timeZone)
+            .datePickerStyle(.compact)
+            .labelsHidden()
+            .accessibilityLabel(Text(title))
+
+        return ViewThatFits(in: .horizontal) {
+            if !typeSize.isAccessibilitySize {
+                HStack(spacing: 12) {
+                    Text(title).fixedSize().accessibilityHidden(true)
+                    Spacer(minLength: 0)
+                    picker.fixedSize()
+                }
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                Text(title).accessibilityHidden(true)
+                picker
+            }
+            .padding(.vertical, 4)
+        }
+    }
+}
+
+struct ChartPrimaryAction: View {
+    let title: LocalizedStringKey
+    var isWorking = false
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Group {
+                if isWorking {
+                    HStack(spacing: 8) {
+                        ProgressView().tint(Theme.bgTop).accessibilityHidden(true)
+                        Text("Reading your chart… 正在排盘…")
+                    }
+                } else {
+                    Text(title)
+                }
+            }
+            .font(.headline)
+            .foregroundStyle(Theme.bgTop)
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .buttonStyle(.borderedProminent)
+        .buttonBorderShape(.roundedRectangle(radius: 12))
+        .tint(Theme.gold)
+        .disabled(isWorking)
+        .padding(.horizontal, 20)
+        .padding(.vertical, 8)
+        .frame(maxWidth: 560)
+        .frame(maxWidth: .infinity)
+        .background {
+            Theme.bgBottom.ignoresSafeArea(edges: .bottom)
+        }
+        .overlay(alignment: .top) { Divider().allowsHitTesting(false) }
     }
 }
 

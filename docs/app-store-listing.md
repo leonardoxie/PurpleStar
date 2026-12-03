@@ -48,5 +48,4 @@ For reflection and entertainment — not professional, medical, legal, or financ
 
 ## 审核备注（Notes for Review）
 - The app is fully functional offline. All charting happens on-device.
-- "Ask the Stars (AI)" entry is a reserved feature with a pre-use privacy disclosure; it shows a coming-soon screen and is not functional in this version.
 - Map place search uses Apple's MapKit for city lookup only; no location data is collected.

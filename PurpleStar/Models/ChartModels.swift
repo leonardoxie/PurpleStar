@@ -17,6 +17,7 @@ struct BirthInput: Codable, Hashable {
     var name: String?
     var province: String?
     var city: String?
+    var birthplaceTimeZoneID: String? = nil
 }
 
 // MARK: - 引擎输出

@@ -6,13 +6,8 @@ struct PalaceDetailView: View {
     let palace: Palace
     let chart: ZiweiChart
 
-    /// Glossary.palace 输出形如「命宫 · Life Palace」，拆为 中文 + 英文 两段
     private var palaceTitleEN: String {
-        let full = Glossary.palace(palace.name)
-        return full.components(separatedBy: " · ").last ?? full
-    }
-    private var palaceTitleZH: String {
-        palace.name
+        Glossary.palaceEN[palace.name] ?? palace.name
     }
 
     var body: some View {
@@ -24,20 +19,22 @@ struct PalaceDetailView: View {
                     header
                     palaceReadingSection
                     if palace.isEmpty == true { borrowedSection }
-                    starSection("Major Stars", "主星", palace.majorStars)
-                    starSection("Minor Stars", "辅星", palace.minorStars)
-                    starSection("Sha Stars", "煞星", palace.shaStars)
+                    starSection("Major Stars", palace.majorStars)
+                    starSection("Supporting Stars", palace.minorStars)
+                    starSection("Challenging Stars", palace.shaStars)
                     if let selfSihua = palace.selfSihua, !selfSihua.isEmpty {
                         selfSihuaSection(selfSihua)
                     }
-                    daxianSection
+                    if chart.daXians.contains(where: { $0.palaceBranch == palace.branch }) {
+                        daxianSection
+                    }
                     Spacer(minLength: 36)
                 }
                 .padding(.horizontal, 18)
                 .padding(.top, 12)
             }
         }
-        .navigationTitle(palace.name)
+        .navigationTitle(palaceTitleEN)
         .navigationBarTitleDisplayMode(.inline)
     }
 
@@ -48,29 +45,29 @@ struct PalaceDetailView: View {
             VStack(alignment: .leading, spacing: 14) {
                 HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 6) {
-                        // 中文宫名（CJK serif 小注）
-                        Text(palaceTitleZH)
-                            .font(AppFont.cjk(15, weight: .medium))
-                            .foregroundColor(Theme.gold.opacity(0.85))
-
-                        // 英文大标题（serif display）
                         Text(palaceTitleEN)
-                            .font(AppFont.display(32))
+                            .font(AppFont.display(28))
                             .foregroundColor(Theme.textPrimary)
                             .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityAddTraits(.isHeader)
 
-                        GoldHairline()
-                            .frame(width: 72)
+                        if palaceTitleEN != palace.name {
+                            Text(palace.name)
+                                .font(AppFont.cjk(13, weight: .medium))
+                                .foregroundColor(Theme.gold.opacity(0.85))
+                        }
                     }
 
                     Spacer(minLength: 12)
 
                     // 命宫 / 身宫 印章
                     if palace.isMingGong == true {
-                        SealStamp(text: "命", size: 44)
+                        SealStamp(text: "命", size: 34)
+                            .accessibilityHidden(true)
                     }
                     if palace.isShenGong == true {
-                        SealStamp(text: "身", size: 44, rotation: 4)
+                        SealStamp(text: "身", size: 34, rotation: 4)
+                            .accessibilityHidden(true)
                     }
                 }
 
@@ -82,15 +79,16 @@ struct PalaceDetailView: View {
 
     private var headerChips: [(String, Bool)] {
         var chips: [(String, Bool)] = []
-        let ganzhi = "\(Glossary.stem(palace.stem))\(Glossary.branch(palace.branch))"
-        chips.append((ganzhi, true))
-        if palace.isMingGong == true { chips.append(("命宫 · Life", true)) }
-        if palace.isShenGong == true { chips.append(("身宫 · Body", true)) }
-        if let opposite = palace.oppositeBranch {
-            chips.append(("对宫 · \(Glossary.branch(opposite))", false))
+        let stem = Glossary.stem(palace.stem)
+        let branch = Glossary.branch(palace.branch)
+        chips.append(("\(Glossary.stemEN[stem] ?? stem) · \(Glossary.branchEN[branch] ?? branch)", false))
+        if palace.isShenGong == true { chips.append((String(localized: "Body Palace"), true)) }
+        if let opposite = palace.oppositeBranch, let other = chart.palace(atBranch: opposite) {
+            let name = Glossary.palaceEN[other.name] ?? other.name
+            chips.append((String(localized: "Opposite: \(name)"), false))
         }
         if let ages = palace.daXianAge, ages.count == 2 {
-            chips.append(("大限 Ages \(ages[0])–\(ages[1])", false))
+            chips.append((String(localized: "Ages \(ages[0])–\(ages[1])"), false))
         }
         return chips
     }
@@ -100,11 +98,13 @@ struct PalaceDetailView: View {
     private var borrowedSection: some View {
         GlassCard {
             VStack(alignment: .leading, spacing: 10) {
-                SectionHeader(english: "An Empty Palace", chinese: "空宫")
-                Text("This palace holds no major stars of its own. By tradition it borrows the major stars from \(palace.borrowedFromName.map { Glossary.palace($0) } ?? "the opposite palace") — read them here, with reduced weight.")
-                    .font(AppFont.body(14))
-                    .foregroundColor(Theme.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                sectionTitle("Borrowed Stars")
+                let source = palace.borrowedFromName.map { Glossary.palaceEN[$0] ?? $0 }
+                if let source {
+                    detailText("This palace has no major stars of its own. In the traditional reading, use the major stars from \(source) here, but give them less weight.")
+                } else {
+                    detailText("This palace has no major stars of its own. In the traditional reading, use the major stars from the opposite palace here, but give them less weight.")
+                }
                 if let borrowed = palace.borrowedStars, !borrowed.isEmpty {
                     Text(borrowed.map { Glossary.star($0) }.joined(separator: "  ·  "))
                         .font(AppFont.body(13, weight: .medium))
@@ -117,11 +117,11 @@ struct PalaceDetailView: View {
 
     // MARK: - 星曜章节
 
-    private func starSection(_ titleEN: String, _ titleZH: String, _ stars: [Star]) -> some View {
+    private func starSection(_ title: LocalizedStringKey, _ stars: [Star]) -> some View {
         Group {
             if !stars.isEmpty {
                 VStack(alignment: .leading, spacing: 12) {
-                    SectionHeader(english: titleEN, chinese: titleZH)
+                    sectionTitle(title)
                     GlassCard(padding: 6) {
                         VStack(alignment: .leading, spacing: 0) {
                             ForEach(Array(stars.enumerated()), id: \.offset) { index, star in
@@ -146,9 +146,8 @@ struct PalaceDetailView: View {
         Group {
             if let reading = PalaceReadings.reading(palace.name) {
                 VStack(alignment: .leading, spacing: 10) {
-                    Text("About this Palace 宫位总论")
-                        .font(AppFont.title(16))
-                        .foregroundColor(Theme.gold)
+                    sectionTitle("What this palace represents")
+                    detailText("These are traditional interpretations for reflection, not predictions.")
                     Text(reading.domain)
                         .font(AppFont.body(14))
                         .foregroundColor(Theme.textPrimary)
@@ -183,17 +182,33 @@ struct PalaceDetailView: View {
 
     private func starRowContent(_ star: Star) -> some View {
         VStack(alignment: .leading, spacing: 5) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(Glossary.star(star.name))
-                    .font(AppFont.title(16))
-                    .foregroundColor(Theme.textPrimary)
-                Spacer(minLength: 8)
-                if let raw = star.brightnessRaw {
-                    BrightnessBadge(raw: raw)
+            HStack(alignment: .top, spacing: 8) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(Glossary.star(star.name))
+                        .font(AppFont.title(16))
+                        .foregroundColor(Theme.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if Glossary.starEN[star.name] != nil {
+                        Text(star.name)
+                            .font(AppFont.cjk(11))
+                            .foregroundStyle(Theme.textSecondary)
+                    }
                 }
-                if let hua = star.siHuaMark {
-                    SiHuaBadge(hua: hua)
-                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right")
+                    .font(.caption)
+                    .foregroundStyle(Theme.textTertiary)
+                    .accessibilityHidden(true)
+            }
+            if let raw = star.brightnessRaw, !raw.isEmpty {
+                Text("Star strength: \(Glossary.brightnessEN[raw] ?? raw)")
+                    .font(AppFont.caption(11))
+                    .foregroundStyle(Theme.textSecondary)
+            }
+            if let hua = star.siHuaMark {
+                Text("Transformation: \(Glossary.sihuaEN[hua] ?? hua)")
+                    .font(AppFont.caption(11))
+                    .foregroundStyle(Theme.sihuaColor(hua))
             }
 
             if let keywords = StarKeywords.keywords(for: star.name) {
@@ -212,6 +227,7 @@ struct PalaceDetailView: View {
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
+        .contentShape(Rectangle())
     }
 
     // MARK: - 宫干自化
@@ -219,26 +235,14 @@ struct PalaceDetailView: View {
     private func selfSihuaSection(_ marks: [SelfSihuaMark]) -> some View {
         GlassCard {
             VStack(alignment: .leading, spacing: 10) {
-                SectionHeader(english: "Self Transformation", chinese: "宫干自化")
+                sectionTitle("Self-Transformations")
 
-                Text("The palace's own stem sends its Four Transformations out — and they land back inside this very palace. A core mechanism of the Ni Hai-Sha school.")
-                    .font(AppFont.body(13))
-                    .foregroundColor(Theme.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                detailText("A palace’s stem is a traditional calendar marker. A self-transformation occurs when that marker assigns a transformation to a star in the same palace.")
 
                 GoldHairline().frame(width: 120)
 
                 ForEach(Array(marks.enumerated()), id: \.offset) { _, mark in
-                    HStack(spacing: 8) {
-                        Text("\(mark.starName) 自化\(mark.siHua)")
-                            .font(AppFont.cjk(14, weight: .medium))
-                            .foregroundColor(Theme.textPrimary)
-                        SiHuaBadge(hua: mark.siHua)
-                        Spacer()
-                        Text(Glossary.sihuaEN[mark.siHua] ?? "")
-                            .font(AppFont.caption(11))
-                            .foregroundColor(Theme.textTertiary)
-                    }
+                    transformationRow(mark.siHua, mark.starName)
                 }
             }
         }
@@ -249,21 +253,13 @@ struct PalaceDetailView: View {
     private var daxianSection: some View {
         GlassCard {
             VStack(alignment: .leading, spacing: 10) {
-                SectionHeader(english: "Decade Cycles", chinese: "大限")
+                sectionTitle("Decade Cycles")
 
-                Text("Each palace governs a ten-year span of life. The transformations below color those years.")
-                    .font(AppFont.body(13))
-                    .foregroundColor(Theme.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-
-                GoldHairline().frame(width: 120)
+                detailText("This palace is the focus for the ten-year span below. The chart uses traditional age reckoning, which starts at one.")
 
                 ForEach(Array(chart.daXians.enumerated()), id: \.offset) { index, dx in
                     if dx.palaceBranch == palace.branch {
                         daxianRow(index: index, dx: dx)
-                        if index != chart.daXians.count - 1 {
-                            GoldHairline().opacity(0.35)
-                        }
                     }
                 }
             }
@@ -274,46 +270,54 @@ struct PalaceDetailView: View {
         let isCurrent = index == chart.currentDaXianIndex
         return VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
-                Text("\(dx.startAge)–\(dx.endAge)")
+                Text("Ages \(dx.startAge)–\(dx.endAge)")
                     .font(AppFont.mono(15, weight: .semibold))
                     .foregroundColor(isCurrent ? Theme.goldBright : Theme.textPrimary)
-                Text("ages")
-                    .font(AppFont.caption(11))
-                    .foregroundColor(Theme.textTertiary)
                 if isCurrent {
-                    ChipBadge(text: "CURRENT · 当前", highlighted: true, color: Theme.gold)
+                    Text("Current cycle")
+                        .font(AppFont.caption(11, weight: .semibold))
+                        .foregroundStyle(Theme.gold)
                 }
                 Spacer()
             }
 
             if let sihua = dx.siHua {
-                HStack(spacing: 6) {
-                    sihuaStarTag("禄", sihua.lu)
-                    sihuaStarTag("权", sihua.quan)
-                    sihuaStarTag("科", sihua.ke)
-                    sihuaStarTag("忌", sihua.ji)
-                    Spacer()
+                VStack(alignment: .leading, spacing: 8) {
+                    transformationRow("禄", sihua.lu)
+                    transformationRow("权", sihua.quan)
+                    transformationRow("科", sihua.ke)
+                    transformationRow("忌", sihua.ji)
                 }
             }
         }
         .padding(.vertical, 4)
     }
 
-    /// 大限四化小签：四化字着色 + 星名
-    private func sihuaStarTag(_ hua: String, _ star: String) -> some View {
-        HStack(spacing: 4) {
-            Text(hua)
-                .font(AppFont.cjk(12, weight: .bold))
+    private func transformationRow(_ hua: String, _ star: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(Glossary.sihuaEN[hua] ?? hua)
+                .font(AppFont.caption(11, weight: .semibold))
                 .foregroundColor(Theme.sihuaColor(hua))
             Text(Glossary.star(star))
-                .font(AppFont.caption(11, weight: .regular))
-                .foregroundColor(Theme.textSecondary)
-                .lineLimit(1)
+                .font(AppFont.body(13))
+                .foregroundColor(Theme.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 4)
-        .background(Theme.sihuaColor(hua).opacity(0.12))
-        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+        .accessibilityElement(children: .combine)
+    }
+
+    private func sectionTitle(_ title: LocalizedStringKey) -> some View {
+        Text(title)
+            .font(AppFont.title(16))
+            .foregroundStyle(Theme.textPrimary)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    private func detailText(_ text: LocalizedStringKey) -> some View {
+        Text(text)
+            .font(AppFont.body(13))
+            .foregroundStyle(Theme.textSecondary)
+            .fixedSize(horizontal: false, vertical: true)
     }
 }
 
@@ -374,6 +378,7 @@ private struct FlowChipsLayout: Layout {
     }
 }
 
+#if DEBUG
 #Preview {
     NavigationStack {
         PalaceDetailView(
@@ -383,3 +388,4 @@ private struct FlowChipsLayout: Layout {
     }
     .preferredColorScheme(.dark)
 }
+#endif

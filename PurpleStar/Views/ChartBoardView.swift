@@ -4,6 +4,7 @@ import SwiftUI
 /// 正中 2×2 为罗盘中宫。金色发丝网格压在宇宙背景上。
 struct ChartBoardView: View {
     let result: ChartResult
+    @Environment(\.locale) private var locale
 
     private var chart: ZiweiChart { result.chart }
 
@@ -21,24 +22,37 @@ struct ChartBoardView: View {
 
             ScrollView {
                 VStack(spacing: 12) {
-                    metaHeader
+                    if chart.birthInfo != nil || chart.yinYangGender != nil || result.meta.solar?.corrected == true || result.meta.dayOffset != 0 {
+                        metaHeader
+                    }
+                    chartGuide
                     board
                     twinAndPatternsSection
                     daxianStrip
-                    Text("Free during our launch period — until Dec 31, 2026 · 限时免费")
-                        .font(AppFont.caption(10, weight: .regular))
-                        .foregroundStyle(Theme.textTertiary)
-                        .multilineTextAlignment(.center)
-                        .frame(maxWidth: .infinity)
-                        .padding(.top, 2)
+
                     Spacer(minLength: 30)
                 }
                 .padding(.horizontal, 10)
                 .padding(.top, 10)
             }
         }
-        .navigationTitle("命盘 Chart")
+        .navigationTitle("Birth Chart")
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var chartGuide: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text("How to read your chart")
+                .font(AppFont.title(16))
+                .foregroundStyle(Theme.textPrimary)
+                .accessibilityAddTraits(.isHeader)
+            Text("In Zi Wei Dou Shu, each box is a palace, or an area of life. Start with the Life Palace (命) for a reading about temperament, or tap any palace to explore its stars.")
+                .font(AppFont.body(13))
+                .foregroundStyle(Theme.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 4)
     }
 
     // MARK: - 顶部元信息
@@ -46,47 +60,27 @@ struct ChartBoardView: View {
     private var metaHeader: some View {
         GlassCard(padding: 14) {
             VStack(alignment: .leading, spacing: 6) {
-                HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    if let birth = chart.birthInfo {
-                        Text(birth.name ?? (birth.gender == "male" ? "Male 男" : "Female 女"))
-                            .font(AppFont.title(16))
-                            .foregroundColor(Theme.textPrimary)
-                        Text("\(birth.year)-\(pad(birth.month))-\(pad(birth.day))")
-                            .font(AppFont.mono(11))
-                            .foregroundColor(Theme.textSecondary)
-                    }
-                    Spacer()
-                    if let yin = chart.yinYangGender {
-                        ChipBadge(text: yin, highlighted: true)
-                    }
+                if let birth = chart.birthInfo {
+                    Text(birth.name ?? String(localized: "Birth details"))
+                        .font(AppFont.title(16))
+                        .foregroundStyle(Theme.textPrimary)
+                    Text("Birth date: \(birthDateLabel(birth))")
                 }
-
-                GoldHairline()
-
-                HStack(spacing: 14) {
-                    if let solar = result.meta.solar, solar.corrected {
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text("True Solar Time")
-                                .font(AppFont.caption(9))
-                                .foregroundColor(Theme.textTertiary)
-                            Text("\(solar.trueSolarClock)  Δ\(String(format: "%.1f", solar.totalCorrectionMinutes)) min")
-                                .font(AppFont.mono(10))
-                                .foregroundColor(Theme.gold)
-                        }
-                    }
-                    if result.meta.dayOffset != 0 {
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text("Late Zi Hour")
-                                .font(AppFont.caption(9))
-                                .foregroundColor(Theme.textTertiary)
-                            Text("charted on next day 晚子时按次日")
-                                .font(AppFont.caption(9))
-                                .foregroundColor(Theme.gold.opacity(0.85))
-                        }
-                    }
-                    Spacer()
+                if let solar = result.meta.solar, solar.corrected {
+                    let correction = solar.totalCorrectionMinutes.formatted(.number.precision(.fractionLength(1)).sign(strategy: .always()).locale(locale))
+                    Text("True solar time: \(solar.trueSolarClock) (\(correction) min)")
+                }
+                if result.meta.dayOffset != 0 {
+                    let date = result.meta.chartDate
+                    Text("Date used for the chart: \(dateLabel(year: date.year, month: date.month, day: date.day))")
+                }
+                if let yin = chart.yinYangGender {
+                    Text(yinYangLabel(yin))
                 }
             }
+            .font(AppFont.caption(12))
+            .foregroundStyle(Theme.textSecondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
@@ -131,6 +125,7 @@ struct ChartBoardView: View {
                 PalaceCellView(palace: palace)
             }
             .buttonStyle(.plain)
+            .accessibilityHint(Text("Opens the palace reading"))
             .opacity(boardRevealed ? 1 : 0)
             .offset(y: boardRevealed ? 0 : 12)
             .animation(.easeOut(duration: 0.5).delay(Double(row + col) * 0.07), value: boardRevealed)
@@ -145,19 +140,20 @@ struct ChartBoardView: View {
     private var twinAndPatternsSection: some View {
         VStack(spacing: 12) {
             NavigationLink {
-                StarTwinView(result: result)
+                ReadingView(chartResult: result)
             } label: {
                 HStack(spacing: 12) {
-                    Text("✦")
-                        .font(AppFont.title(18))
+                    Image(systemName: "book.pages")
+                        .font(AppFont.title(16))
                         .foregroundColor(Theme.gold)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Find Your Star Twin")
+                        Text("My Full Reading")
                             .font(AppFont.title(16))
                             .foregroundColor(Theme.textPrimary)
-                        Text("和名人共享同一个命宫主星 · 名人同盘")
-                            .font(AppFont.cjk(10))
-                            .foregroundColor(Theme.gold.opacity(0.8))
+                        Text("See how your palaces, stars, and decade cycles fit together.")
+                            .font(AppFont.caption(12))
+                            .foregroundColor(Theme.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer()
                     Image(systemName: "chevron.right")
@@ -175,19 +171,20 @@ struct ChartBoardView: View {
             .buttonStyle(.plain)
 
             NavigationLink {
-                ReadingView(chartResult: result)
+                StarTwinView(result: result)
             } label: {
                 HStack(spacing: 12) {
-                    Image(systemName: "book.pages.fill")
+                    Image(systemName: "person.2")
                         .font(AppFont.title(16))
                         .foregroundColor(Theme.gold)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("My Full Reading")
+                        Text("Find Your Star Twin")
                             .font(AppFont.title(16))
                             .foregroundColor(Theme.textPrimary)
-                        Text("个人全盘解读 · 性格/领域/大限")
-                            .font(AppFont.cjk(10))
-                            .foregroundColor(Theme.gold.opacity(0.8))
+                        Text("See who shares a major star in your Life Palace.")
+                            .font(AppFont.caption(12))
+                            .foregroundColor(Theme.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer()
                     Image(systemName: "chevron.right")
@@ -229,20 +226,18 @@ struct ChartBoardView: View {
 
     private var daxianStrip: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 10) {
-                Text("Decade Cycles")
-                    .font(AppFont.title(15))
-                    .foregroundColor(Theme.textPrimary)
-                Text("大限")
-                    .font(AppFont.cjk(11))
-                    .foregroundColor(Theme.gold.opacity(0.85))
-                Spacer()
-            }
+            Text("Decade Cycles")
+                .font(AppFont.title(15))
+                .foregroundColor(Theme.textPrimary)
+                .accessibilityAddTraits(.isHeader)
+            Text("Each cycle brings one palace into focus for ten years. The ranges use traditional age reckoning, which starts at one rather than zero.")
+                .font(AppFont.body(13))
+                .foregroundStyle(Theme.textSecondary)
 
-            ScrollView(.horizontal, showsIndicators: false) {
+            ScrollView(.horizontal) {
                 HStack(spacing: 8) {
                     ForEach(Array(chart.daXians.enumerated()), id: \.offset) { index, dx in
-                        DaXianChip(daxian: dx, isCurrent: index == chart.currentDaXianIndex)
+                        cycleTile(dx, isCurrent: index == chart.currentDaXianIndex)
                     }
                 }
                 .padding(.vertical, 2)
@@ -253,7 +248,57 @@ struct ChartBoardView: View {
 
     // MARK: - Helpers
 
-    private func pad(_ n: Int) -> String { String(format: "%02d", n) }
+    private func cycleTile(_ cycle: DaXian, isCurrent: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(Glossary.palaceEN[cycle.palaceName] ?? cycle.palaceName)
+                .font(AppFont.caption(12, weight: .semibold))
+            Text("Ages \(cycle.startAge)–\(cycle.endAge)")
+                .font(AppFont.caption(11))
+                .monospacedDigit()
+            if isCurrent {
+                Text("Current cycle")
+                    .font(AppFont.caption(11, weight: .semibold))
+            }
+        }
+        .foregroundStyle(isCurrent ? Theme.goldBright : Theme.textSecondary)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(isCurrent ? Theme.gold.opacity(0.13) : Theme.cardSolid, in: RoundedRectangle(cornerRadius: 8))
+        .accessibilityElement(children: .combine)
+    }
+
+    private func birthDateLabel(_ birth: BirthInfo) -> String {
+        dateLabel(
+            year: birth.origInput?.year ?? birth.year,
+            month: birth.origInput?.month ?? birth.month,
+            day: birth.origInput?.day ?? birth.day
+        )
+    }
+
+    private func dateLabel(year: Int, month: Int, day: Int) -> String {
+        var calendar = Calendar(identifier: .gregorian)
+        let utc = TimeZone(secondsFromGMT: 0) ?? .current
+        calendar.timeZone = utc
+        guard let date = calendar.date(from: DateComponents(year: year, month: month, day: day)) else {
+            return "\(year)-\(month)-\(day)"
+        }
+        let formatter = DateFormatter()
+        formatter.locale = locale
+        formatter.calendar = calendar
+        formatter.timeZone = utc
+        formatter.dateStyle = .medium
+        return formatter.string(from: date)
+    }
+
+    private func yinYangLabel(_ value: String) -> String {
+        switch value {
+        case "阳男": return String(localized: "Yang male")
+        case "阴男": return String(localized: "Yin male")
+        case "阳女": return String(localized: "Yang female")
+        case "阴女": return String(localized: "Yin female")
+        default: return value
+        }
+    }
 }
 
 // MARK: - 预览样例（PalaceDetailView 的预览也引用此枚举，勿移动/删除）
@@ -269,7 +314,6 @@ enum PreviewData {
         return try! ZiweiEngine.shared.generate(input)
     }
 }
-#endif
 
 #Preview {
     NavigationStack {
@@ -277,3 +321,4 @@ enum PreviewData {
     }
     .preferredColorScheme(.dark)
 }
+#endif

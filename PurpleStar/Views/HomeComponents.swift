@@ -14,34 +14,15 @@ struct PrimaryGoldButton: View {
 
     var body: some View {
         Button(action: action) {
-            VStack(spacing: 2) {
-                HStack(spacing: 8) {
-                    if isLoading {
-                        ProgressView()
-                            .progressViewStyle(.circular)
-                            .tint(Theme.bgTop)
-                    }
-                    Text(isLoading ? "Casting…" : title)
-                        .font(AppFont.title(18))
-                }
-                if let chinese, !isLoading {
-                    Text(chinese)
-                        .font(AppFont.cjk(11))
-                        .opacity(0.72)
-                }
+            HStack(spacing: 8) {
+                if isLoading { ProgressView().tint(Theme.bgTop) }
+                Text(isLoading ? LocalizedStringKey("Casting…") : LocalizedStringKey(title))
+                    .font(.body.weight(.semibold))
             }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 15)
-            .background(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .fill(Theme.goldGradient)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .stroke(Color.white.opacity(0.18), lineWidth: 0.8)
-            )
-            .foregroundColor(Theme.bgTop)
-            .shadow(color: Theme.gold.opacity(0.32), radius: 14, y: 6)
+            .frame(maxWidth: .infinity, minHeight: 48)
+            .padding(.horizontal, 12)
+            .foregroundStyle(Theme.bgTop)
+            .background(Theme.gold, in: RoundedRectangle(cornerRadius: Radius.m))
         }
         .buttonStyle(.plain)
         .disabled(isLoading)

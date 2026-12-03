@@ -1,46 +1,21 @@
-# Privacy Policy — Purple Star (紫微斗数 · Zi Wei Astrology)
+# Privacy Policy — Purple Star (紫微斗数)
 
-_Last updated: October 29, 2026 · Effective for App Store submission_
+This policy applies to the Purple Star iOS app.
 
-Purple Star is operated by an independent developer. This policy explains what data the app uses, what leaves your device, and what never does.
+## Data on your device
 
-## 1. The short version
+You can enter birth details and optionally a name to create a chart. Charts, saved profiles, journal entries, and check-ins are kept in app storage on your device. The app calculates charts locally and has no account system, analytics, advertising, or tracking. iOS may include app data in your device backups, depending on your settings. The widget uses shared on-device storage to read its daily content and update check-ins.
 
-- **Charting is fully on-device.** Your birth data (date, time, place) is stored only on your device and used only to calculate your chart.
-- **We have no server and no analytics.** The app contains no tracking SDKs, no advertising SDKs, and no account system.
-- **One optional exception: AI Chat (when enabled).** If you choose to use the AI Chat feature, your questions and the relevant chart context (including birth data) are sent to a cloud AI service to generate a reply. You are shown this disclosure before your first use.
+## Apple Maps and sharing
 
-## 2. Data we collect
+When you search for a birthplace, Apple Maps processes your search terms and resolves the selected location. Chart calculation does not send your full birth profile to a server. Purple Star does not transmit your birth profile to an AI provider.
 
-We do not collect any personal data. All information you enter — name, birth date, birth time, birth place, friends' birth details, predictions, practice check-ins — is stored locally on your device (and in your device backups, if you use iCloud/device backups). It is never transmitted to us.
+If you choose to share a poster, the app shows the image before you send it through the iOS share sheet. The recipient and service you select can receive the displayed image. Posters do not include your saved profile name, birth date, time, or birthplace.
 
-## 3. Data that leaves your device (optional features only)
+## Your choices
 
-**AI Chat (optional).** When you use AI Chat, your question text and the chart context needed to answer it (which may include birth date, time and place) are transmitted to the cloud AI provider that powers the feature, solely to generate the response. The disclosure is shown in-app before first use. If you do not use AI Chat, nothing is transmitted.
+You can remove individual saved charts and friends in the app. Deleting the app removes its local data from the device, subject to your backup settings. Local reminders can be disabled in the app or in iOS Settings.
 
-**Map place search.** When you search for a birthplace, the search term is sent to Apple's map search service (MapKit) to return matching locations. This is a standard Apple service request.
+## Contact
 
-## 4. Data sharing
-
-We do not sell, rent, or share any data with third parties. The cloud AI provider processes AI Chat content only to return replies to you.
-
-## 5. Children
-
-The app is rated 4+ and is not directed at children under 13. We do not knowingly collect any data from children.
-
-## 6. Your controls
-
-- All your data lives on your device. Deleting the app deletes your data (subject to your device backup settings).
-- You may use the app fully without ever using AI Chat.
-
-## 7. Changes
-
-If this policy changes, the updated version will be posted here and the date above will be updated. Material changes will also be surfaced in the app.
-
-## 8. Contact
-
-Questions about this policy: [developer contact email — to be filled before submission]
-
----
-
-_中文摘要：排盘全程本地计算，数据只存你的设备，无账号无追踪。唯一例外：可选的 AI 对话功能会将你的问题与命盘信息（含出生信息）上传至云端处理，首次使用前会在 App 内明确告知；不使用则无任何上传。出生地搜索使用 Apple 地图服务。_
+Use the App Support link on Purple Star’s App Store page to contact the developer about this policy.
